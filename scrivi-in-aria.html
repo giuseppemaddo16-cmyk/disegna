@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Scrivi in aria</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2340c8">
+<style>
+:root{--inchiostro:#2340c8;--notte:#101d6b;--gesso:#fff;--sole:#ffd84a;--velo:rgba(16,29,107,.9);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--inchiostro);color:var(--gesso);
+  font:17px/1.45 "Avenir Next",Avenir,"Segoe UI",Roboto,"Noto Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+video,#velo,#lavagna{position:fixed;inset:0;width:100%;height:100%;display:block}
+video{object-fit:cover;opacity:0}
+body.camera video{opacity:1}
+video.specchio{transform:scaleX(-1)}
+#velo{background:rgba(22,38,140,.38);opacity:0}
+body.camera #velo{opacity:1}
+#lavagna{touch-action:none}
+button{font:inherit;font-weight:600;color:inherit;border:0;cursor:pointer;min-height:48px;border-radius:12px;padding:0 16px;background:var(--notte)}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid var(--sole);outline-offset:2px}
+[hidden]{display:none!important}
+
+#avvio{position:fixed;inset:auto 0 0 0;padding:0 24px calc(26px + env(safe-area-inset-bottom))}
+#avvio>*{max-width:27em;margin-inline:auto}
+h1{font-size:clamp(38px,11vw,58px);line-height:1;letter-spacing:-.03em;margin:0 auto 12px;font-weight:700}
+p{margin:0 auto 18px;text-wrap:pretty}
+#avvio button{display:block;width:100%;min-height:54px}
+#accendi{background:var(--sole);color:var(--notte);font-size:18px}
+#tocco{background:none;margin-top:6px;text-decoration:underline;text-underline-offset:4px}
+#carico{height:6px;border-radius:3px;background:var(--notte);margin:14px auto 0;overflow:hidden}
+#carico i{display:block;height:100%;width:0;background:var(--sole)}
+#errore{margin:12px auto 0;font-weight:600;color:#ffe9a0}
+#errore:empty{display:none}
+
+#foglio{position:fixed;inset:0 0 auto 0;padding:calc(10px + env(safe-area-inset-top)) 16px 12px;background:var(--velo);text-align:center;pointer-events:none}
+#testo{min-height:52px;font-size:40px;line-height:52px;font-weight:700;letter-spacing:.06em;white-space:pre;overflow:hidden;display:flex;justify-content:center}
+#testo span{flex:none}
+#testo.vuoto{font-size:19px;font-weight:600;letter-spacing:0}
+#testo.lungo{justify-content:flex-end}
+#stato{margin:0;font-size:15px;min-height:22px;color:#d5dcff}
+
+#piede{position:fixed;inset:auto 0 0 0;padding:10px 12px calc(14px + env(safe-area-inset-bottom));background:var(--velo)}
+#piede>*{max-width:560px;margin-inline:auto}
+#scelte{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+#scelte small{flex:1;font-size:14px;line-height:1.25;color:#d5dcff}
+#scelte button{min-width:52px;padding:4px 8px;background:var(--inchiostro);font-size:20px;line-height:1.1}
+#scelte button i{display:block;font:500 12px/1.2 system-ui,sans-serif;color:#d5dcff}
+#scelte button[aria-pressed=true]{background:var(--sole);color:var(--notte)}
+#scelte button[aria-pressed=true] i{color:var(--notte)}
+#scelte #altra{font-size:15px}
+.riga{display:flex;gap:8px}
+.riga button{flex:1;min-width:0;padding:0 4px;font-size:15px;background:var(--inchiostro)}
+
+#pannello{position:fixed;inset:0;background:var(--notte);overflow:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+#pannello>*{max-width:560px;margin-inline:auto}
+#pannello h2{font-size:28px;line-height:1.1;letter-spacing:-.02em;margin:0 auto 8px}
+#griglia{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:20px}
+#griglia button{padding:4px 0;min-height:58px;font-size:22px;line-height:1.1;background:var(--inchiostro)}
+#griglia button i{display:block;font:500 12px/1.3 system-ui,sans-serif;color:#d5dcff}
+#griglia button.sa{background:var(--sole);color:var(--notte)}
+#griglia button.sa i{color:var(--notte)}
+#pannello .riga button.piano{background:none;box-shadow:inset 0 0 0 2px var(--inchiostro)}
+@media (min-width:700px){#griglia{grid-template-columns:repeat(9,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<video id="video" playsinline muted autoplay></video>
+<div id="velo"></div>
+<canvas id="lavagna" aria-label="Lavagna: qui appare quello che scrivi in aria"></canvas>
+
+<section id="avvio">
+  <h1>Scrivi in aria</h1>
+  <p>Unisci pollice e indice: la penna scrive. Staccali: si alza. Fermati un secondo e la rete legge la lettera. Il video resta sul telefono.</p>
+  <button id="accendi">Accendi la fotocamera</button>
+  <button id="tocco">Prova col dito sullo schermo</button>
+  <div id="carico" hidden><i></i></div>
+  <p id="errore" role="alert"></p>
+</section>
+
+<header id="foglio" hidden>
+  <div id="testo" aria-live="polite"></div>
+  <p id="stato"></p>
+</header>
+
+<footer id="piede" hidden>
+  <div id="scelte" hidden><small id="domanda"></small></div>
+  <div class="riga" id="comandi">
+    <button id="modo">ABC</button>
+    <button id="spazio">Spazio</button>
+    <button id="cancella">Cancella</button>
+    <button id="insegna">Insegna</button>
+  </div>
+  <div class="riga" id="comandiLezione" hidden>
+    <button id="rifai">Rifai l'ultima</button>
+    <button id="fine">Ho finito</button>
+  </div>
+</footer>
+
+<section id="pannello" hidden>
+  <h2 id="titoloPannello"></h2>
+  <p id="testoPannello"></p>
+  <div id="griglia"></div>
+  <div class="riga">
+    <button id="chiudi">Torna a scrivere</button>
+    <button id="dimentica" class="piano">Dimentica tutto</button>
+  </div>
+</section>
+
+<script>
+/* ======================================================================
+   IL RAGIONAMENTO, IN QUATTRO PASSI
+
+   1. PENNA      pollice e indice uniti = la penna tocca, staccati = si alza
+   2. LETTERA    i tratti si raccolgono; un secondo di pausa chiude la lettera
+   3. RETE       la forma diventa 324 numeri e la rete dice che lettera è
+   4. LEZIONE    ogni correzione diventa un esempio, e la rete si riallena
+                 con lo stesso metodo dello XOR: prova, misura l'errore,
+                 ritocca i pesi. Solo che qui i pesi sono più di 23.000.
+   ====================================================================== */
+
+/*RETE-INIZIO*/
+const LETTERE = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], CIFRE = [...'0123456789'];
+const CLASSI = [...LETTERE, ...CIFRE], K = CLASSI.length;
+const LATO = 9, ENTRATE = LATO * LATO * 4, NASCOSTI = 64;
+
+/* Scheletri delle lettere: "~" = curva morbida, "|" = la penna si alza,
+   ";" = un altro modo di scrivere la stessa lettera.                     */
+const FORME = {
+  A: '0,10 4,0 8,10|1.7,6 6.3,6;0,10 4,0 8,10 6.3,6 1.7,6;~0,10 1,4 4,0 7,4 8,10|.8,6 7.2,6',
+  B: '0,0 0,10|~0,0 4.5,.1 6,2.4 4.3,4.7 0,5|~0,5 5,5.2 7,7.5 5,9.8 0,10;0,10 0,0|~0,0 5,.3 5.5,3 1.5,5 5.5,5.8 6.3,8.3 4,10 0,10',
+  C: '~8,2 5,0 2,1 0,5 2,9 5,10 8,8;~6,1 3.5,0 .8,2 0,5 .8,8 3.5,10 6,9',
+  D: '0,0 0,10|~0,0 4.5,.8 7,5 4.5,9.2 0,10;0,10 0,0|~0,0 5.5,1.5 6.5,5 5,8.8 0,10',
+  E: '7,0 0,0 0,10 7,10|0,5 5.5,5;0,0 0,10|0,0 6,0|0,5 5,5|0,10 6,10;~6,1 2.5,0 1,2.5 3.5,4.8 .5,6.5 1.5,9.5 6,9.2',
+  F: '7,0 0,0 0,10|0,5 5.5,5;0,0 0,10|0,0 6,0|0,4.5 5,4.5',
+  G: '~8,2 5,0 2,1 0,5 2,9 5,10 7.7,8.5|7.9,9 7.9,5.6 4.7,5.6;~7,1.5 4,0 .8,2 0,5.5 1.5,9.2 4.5,10 7,8 7,5.5|4,5.5 8.5,5.5;~7.5,1.5 4.5,0 1,1.8 0,5.5 2,9.5 5.5,9.5 7.5,6|4.5,5.8 7.5,5.8 7.5,10',
+  H: '0,0 0,10|7,0 7,10|0,5 7,5;0,0 0,10|6,0 6,10|0,4.7 6,4.7',
+  I: '0,0 0,10;0,0 4.5,0|2.2,0 2.2,10|0,10 4.5,10',
+  J: '~5,0 5,6.5 4.3,9.4 2.3,10 0,8;2.5,0 8,0|~5.2,0 5.2,6.5 4.5,9.4 2.4,10 0,8.2',
+  K: '0,0 0,10|6,0 0,5.5|1.6,4.2 6.5,10;0,0 0,10|6,0 .3,5 6,10',
+  L: '0,0 0,10 6,10',
+  M: '0,10 0,0 4,6 8,0 8,10;0,10 1.5,0 4.5,7.5 7.5,0 9,10;~0,10 .5,3 2,.5 3.5,3 4,9|~4,9 4.5,3 6,.5 7.5,3 8,10',
+  N: '0,10 0,0 7,10 7,0;0,10 .5,0 6,10 6.5,0',
+  O: '~4,0 1,1.5 0,5 1,8.5 4,10 7,8.5 8,5 7,1.5 4,0;~4.5,.3 1.2,1.2 0,5 1.5,9 4.5,10 7.5,8 7.7,3.5 5.5,.5 3.5,.2',
+  P: '0,0 0,10|~0,0 4.6,.1 6.5,2.7 4.6,5.3 0,5.5;0,10 0,0|~0,0 5.5,.8 6,3.8 3.5,5.5 0,5.6',
+  Q: '~4,0 1,1.5 0,5 1,8.5 4,10 7,8.5 8,5 7,1.5 4,0|5,7 8.6,10.8',
+  R: '0,0 0,10|~0,0 4.6,.1 6.2,2.6 4.6,5.1 0,5.3|2.5,5.3 6.8,10;0,10 0,0|~0,0 5.5,.8 5.6,3.8 2.8,5.2 1.5,5.3|1.5,5.3 6.5,10',
+  S: '~7,1.5 4,0 1,1 1,3.6 4,5 6.8,6.7 6.3,9 3.5,10 0,8.5;~6,.8 3,0 .5,2 1.5,4.2 4.8,5.6 5.8,8 3.5,10 .2,9.2',
+  T: '0,0 8,0|4,0 4,10;0,0 6,0|3,0 3,10',
+  U: '~0,0 0,6 1,9 3.5,10 6,9 7,6 7,0;~0,0 .1,6.5 1.8,9.8 4.5,9.5 6,6.5|6,0 6,10',
+  V: '0,0 4,10 8,0;0,0 3,10 6,0',
+  W: '0,0 2.5,10 5,3 7.5,10 10,0;0,0 2,10 4.5,.5 7,10 9,0;~0,0 .5,7 2.5,10 4.5,7 5,3|~5,3 5.5,7 7.5,10 9.5,7 10,0',
+  X: '0,0 7,10|7,0 0,10',
+  Y: '0,0 4,5|8,0 4,5 4,10;0,0 3.8,5.2|7.5,0 1.8,10;~0,0 .5,3.5 3,5 6,3.5 6.5,0|6.5,0 6.5,10',
+  Z: '0,0 7,0 0,10 7,10;0,0 7,0 0,10 7,10|1.5,5 5.5,5',
+  0: '~3.2,0 .9,1.5 0,5 .9,8.5 3.2,10 5.5,8.5 6.4,5 5.5,1.5 3.2,0;~4,0 1,1.5 0,5 1,8.5 4,10 7,8.5 8,5 7,1.5 4,0;~3.2,0 .9,1.5 0,5 .9,8.5 3.2,10 5.5,8.5 6.4,5 5.5,1.5 3.2,0|5.6,1.5 .8,8.5',
+  1: '0,3 3,0 3,10;0,0 0,10;0,2.5 2.5,0 2.5,10|0,10 5,10;0,4 4,0 4,10',
+  2: '~0,2.5 1.5,.3 4.5,.2 6,2.5 4,6 0,10|0,10 6.5,10;~.3,2 2,.1 4.8,.5 5.2,3.2 3,6.8 .2,9.5 1.5,8.6 3.5,9.4 6.3,10',
+  3: '~0,1.5 3,0 6,1.5 5,4 2.5,4.8|~2.5,4.8 5.5,5.5 6.5,7.7 3.5,10 0,8.5;0,0 6,0 2.8,4|~2.8,4 6,5 6.3,8 3.5,10 0,8.8',
+  4: '4.5,0 0,6.5 7,6.5|5,3.5 5,10;1,0 0,5.5 6.5,5.5|5,0 5,10;5,10 5,0 0,7 7,7;.5,0 .5,5 6,5|6,0 6,10',
+  5: '6,0 1,0 .5,4|~.5,4 3.5,3.4 6.3,5.3 6,8.5 3,10 0,8.7;1,0 1,4.5|~1,4.5 4,4 6,6 5.5,9 3,10 0,9|1,0 6.5,0',
+  6: '~5.5,.5 2.5,2 .3,5.5 .8,9 3.3,10 5.8,8.5 5.5,5.8 3,5 .6,6.8;~4,0 1.2,3.5 0,7 1.5,9.8 4.5,9.5 5.5,7.2 3.5,5.5 .7,7',
+  7: '0,0 6.5,0 2.5,10;0,0 6.5,0 2.5,10|1.8,5 6.2,5;0,1.5 0,0 6,0 3,10',
+  8: '~3,4.7 .7,3 1,.8 3,0 5,.8 5.3,3 3,4.7 .4,7 .8,9.2 3,10 5.3,9.2 5.7,7 3,4.7;~5.5,1.5 3,0 .7,1.5 1.5,4 5,6 5.8,8.3 3,10 .3,8.3 1.2,6 5,3.8 5.5,1.5',
+  9: '~5.5,2.5 4,.2 1.2,.5 .2,3 1.5,5.2 4,5 5.5,2.5|5.5,2.5 5,10;~5.5,2.5 4,.2 1.2,.5 .2,3 1.5,5.2 4,5 5.5,2.5|~5.5,2 5.6,6.5 4,9.5 .8,9.8'
+};
+
+function curva(p) {                          // passa dolcemente per tutti i punti
+  const o = [], n = p.length;
+  for (let i = 0; i < n - 1; i++) {
+    const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(n - 1, i + 2)];
+    for (let t = 0; t < 1; t += .125) o.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t)));
+  }
+  o.push(p[n - 1]); return o;
+}
+function passoCostante(p, passo) {           // punti tutti alla stessa distanza
+  const o = [[...p[0]]]; let resto = passo;
+  for (let i = 1; i < p.length; i++) {
+    let [x, y] = p[i - 1]; let l = Math.hypot(p[i][0] - x, p[i][1] - y);
+    while (l >= resto && l > 1e-9) { const k = resto / l; x += (p[i][0] - x) * k; y += (p[i][1] - y) * k; o.push([x, y]); l -= resto; resto = passo; }
+    resto -= l;
+  }
+  const u = p[p.length - 1], v = o[o.length - 1];
+  if (Math.hypot(u[0] - v[0], u[1] - v[1]) > passo * .3 || o.length < 2) o.push([...u]);
+  return o;
+}
+const SCHELETRI = Object.fromEntries(CLASSI.map(c => [c, FORME[c].split(';').map(f => f.split('|').map(s => {
+  const p = s.replace('~', '').trim().split(/\s+/).map(q => q.split(',').map(v => v / 10));
+  return passoCostante(s[0] === '~' ? curva(p) : p, .04);
+}))]));
+
+/* Dalla forma ai numeri: si porta la lettera a una misura fissa, si divide
+   in 9x9 caselle e in ogni casella si misura quanta linea va in orizzontale,
+   in diagonale, in verticale e nell'altra diagonale. Posizione, grandezza e
+   ordine dei tratti così non contano più: conta solo la forma.             */
+function inNumeri(tratti) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const t of tratti) for (const [x, y] of t) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const l = Math.max(x1 - x0, y1 - y0, 1e-6), ox = (l - (x1 - x0)) / 2, oy = (l - (y1 - y0)) / 2, g = new Float32Array(ENTRATE);
+  for (const t of tratti) {
+    let p = passoCostante(t.map(([x, y]) => [(x - x0 + ox) / l, (y - y0 + oy) / l]), .03);
+    for (let k = 0; k < 2; k++) p = p.map((q, i) => i && i < p.length - 1 ? [(p[i - 1][0] + 2 * q[0] + p[i + 1][0]) / 4, (p[i - 1][1] + 2 * q[1] + p[i + 1][1]) / 4] : q);
+    for (let i = 1; i < p.length; i++) {
+      const dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1], d = Math.hypot(dx, dy); if (d < 1e-6) continue;
+      const a = ((Math.atan2(dy, dx) / Math.PI * 4) % 4 + 4) % 4, a0 = Math.floor(a) % 4, fa = a - Math.floor(a);
+      const gx = (p[i][0] + p[i - 1][0]) / 2 * (LATO - 1), gy = (p[i][1] + p[i - 1][1]) / 2 * (LATO - 1);
+      const cx = Math.min(LATO - 2, Math.max(0, Math.floor(gx))), cy = Math.min(LATO - 2, Math.max(0, Math.floor(gy))), fx = gx - cx, fy = gy - cy;
+      for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) {
+        const w = d * (k ? fx : 1 - fx) * (j ? fy : 1 - fy), o = ((cy + j) * LATO + cx + k) * 4;
+        g[o + a0] += w * (1 - fa); g[o + (a0 + 1) % 4] += w * fa;
+      }
+    }
+  }
+  // una leggera sfocatura perdona le piccole differenze di posizione
+  const s = new Float32Array(ENTRATE); let max = 1e-6;
+  for (let y = 0; y < LATO; y++) for (let x = 0; x < LATO; x++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+    const u = x + k, v = y + j; if (u < 0 || v < 0 || u >= LATO || v >= LATO) continue;
+    const w = (j ? 1 : 2) * (k ? 1 : 2); for (let a = 0; a < 4; a++) s[(y * LATO + x) * 4 + a] += g[(v * LATO + u) * 4 + a] * w;
+  }
+  for (const v of s) max = Math.max(max, v);
+  return s.map(v => Math.sqrt(v / max));
+}
+
+/* La rete: 324 entrate → 64 neuroni nascosti → 36 uscite.
+   Nello XOR era 2 → 2 → 1. Il conto è lo stesso.                           */
+const nuovaRete = (caso = Math.random) => {
+  const n = s => (caso() + caso() + caso() - 1.5) * 1.6 * s;
+  return { W: Float32Array.from({ length: NASCOSTI * (ENTRATE + 1) }, () => n(.06)), V: Float32Array.from({ length: K * (NASCOSTI + 1) }, () => n(.12)) };
+};
+const h = new Float32Array(NASCOSTI), p = new Float32Array(K);
+function avanti(r, x, da, a) {               // da..a: solo lettere o solo cifre, così O e 0 non litigano
+  for (let j = 0; j < NASCOSTI; j++) {
+    const o = j * (ENTRATE + 1); let s = r.W[o + ENTRATE];
+    for (let i = 0; i < ENTRATE; i++) s += r.W[o + i] * x[i];
+    h[j] = Math.tanh(s);
+  }
+  let max = -1e9, tot = 0;
+  for (let k = da; k < a; k++) {
+    const o = k * (NASCOSTI + 1); let s = r.V[o + NASCOSTI];
+    for (let j = 0; j < NASCOSTI; j++) s += r.V[o + j] * h[j];
+    p[k] = s; if (s > max) max = s;
+  }
+  for (let k = da; k < a; k++) tot += p[k] = Math.exp(p[k] - max);
+  for (let k = da; k < a; k++) p[k] /= tot;
+  return p;
+}
+const gruppo = c => c < 26 ? [0, 26] : [26, K];
+
+class Maestro {                              // allena: prova → errore → ritocca i pesi
+  constructor(r) { this.r = r; this.n = 0; for (const m of ['W', 'V']) { this['g' + m] = new Float32Array(r[m].length); this['a' + m] = new Float32Array(r[m].length); this['b' + m] = new Float32Array(r[m].length); } }
+  esempio(x, c) {
+    const [da, a] = gruppo(c), { r, gW, gV } = this; avanti(r, x, da, a);
+    const e = Maestro.e; e.fill(0);
+    for (let k = da; k < a; k++) {
+      const d = p[k] - (k === c ? .96 + .04 / (a - da) : .04 / (a - da)), o = k * (NASCOSTI + 1);     // d = risposta data - risposta giusta
+      for (let j = 0; j < NASCOSTI; j++) { gV[o + j] += d * h[j]; e[j] += d * r.V[o + j]; }
+      gV[o + NASCOSTI] += d;
+    }
+    for (let j = 0; j < NASCOSTI; j++) {                                     // quanta colpa ha ogni neurone nascosto
+      const d = e[j] * (1 - h[j] * h[j]), o = j * (ENTRATE + 1);
+      for (let i = 0; i < ENTRATE; i++) gW[o + i] += d * x[i];
+      gW[o + ENTRATE] += d;
+    }
+  }
+  ritocca(passo, quanti) {
+    this.n++; const c1 = 1 - .9 ** this.n, c2 = 1 - .999 ** this.n;
+    for (const m of ['W', 'V']) {
+      const w = this.r[m], g = this['g' + m], a = this['a' + m], b = this['b' + m];
+      for (let i = 0; i < w.length; i++) {
+        const q = g[i] / quanti + w[i] * 2e-5; g[i] = 0;
+        a[i] += (q - a[i]) * .1; b[i] += (q * q - b[i]) * .001;
+        w[i] -= passo * (a[i] / c1) / (Math.sqrt(b[i] / c2) + 1e-7);
+      }
+    }
+  }
+}
+Maestro.e = new Float32Array(NASCOSTI);
+
+/* Nessuno scrive due volte allo stesso modo: ogni esempio viene storto,
+   tremato, allungato, con i tratti un po' spostati, come succede in aria. */
+function deforma(tratti, forza = 1, caso = Math.random) {
+  const n = s => (caso() + caso() + caso() + caso() - 2) * 1.73 * s * forza;
+  const rot = n(.14), sh = n(.2), al = Math.exp(n(.2)), f1 = 2 + caso() * 4, f2 = 2 + caso() * 4, q1 = caso() * 7, q2 = caso() * 7, m1 = n(.035), m2 = n(.035);
+  const tutti = tratti.flat(), cx = tutti.reduce((s, q) => s + q[0], 0) / tutti.length, cy = tutti.reduce((s, q) => s + q[1], 0) / tutti.length;
+  let out = tratti.map(t => {
+    const mx = t.reduce((s, q) => s + q[0], 0) / t.length, my = t.reduce((s, q) => s + q[1], 0) / t.length;
+    const r = n(.07), s = Math.exp(n(.08)), dx = n(.045), dy = n(.045), c = Math.cos(r) * s, d = Math.sin(r) * s; let tx = 0, ty = 0;
+    let z = t.map(([x, y]) => {
+      const a = x - mx, b = y - my; let u = mx + a * c - b * d + dx, v = my + a * d + b * c + dy;
+      u += m1 * Math.sin(v * f1 + q1); v += m2 * Math.sin(u * f2 + q2);
+      tx = tx * .7 + n(.006); ty = ty * .7 + n(.006); return [u + tx, v + ty];
+    });
+    const via = caso() < .5 ? Math.floor(caso() * z.length * .07) : 0; if (via && z.length > 8) z = caso() < .5 ? z.slice(via) : z.slice(0, -via);
+    if (caso() < .25 * forza) { const [x, y] = z[z.length - 1], a = caso() * 6.3, l = .05 + caso() * .08; z.push([x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2], [x + Math.cos(a) * l, y + Math.sin(a) * l]); }
+    return z;
+  });
+  if (out.length > 1 && caso() < .08 * forza) out = [out.flat()];             // ci si dimentica di alzare la penna
+  const c = Math.cos(rot), s = Math.sin(rot);
+  return out.map(t => t.map(([x, y]) => { const a = (x - cx) * al + (y - cy) * sh, b = (y - cy) / al; return [a * c - b * s, a * s + b * c]; }));
+}
+/*RETE-FINE*/
+
+const PESI = {"W":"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","V":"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","sW":0.0080837,"sV":0.00947221};   // rete di partenza, già allenata sugli scheletri qui sopra
+
+const $ = id => document.getElementById(id);
+const video = $('video'), lavagna = $('lavagna'), ctx = lavagna.getContext('2d');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const daTesto = (t, s) => Float32Array.from(atob(t), c => ((c.charCodeAt(0) + 128) % 256 - 128) * s);
+const reteBase = () => ({ W: daTesto(PESI.W, PESI.sW), V: daTesto(PESI.V, PESI.sV) });
+
+/* ---------------- memoria: gli esempi restano su questo telefono ------- */
+const CHIAVE = 'scrivi-in-aria-1', MAX_ESEMPI = 20;
+let rete = reteBase(), esempi = [];
+const impacca = a => { const b = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+const spacca = t => new Float32Array(Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer);
+function salva() { try { localStorage.setItem(CHIAVE, JSON.stringify({ esempi, W: impacca(rete.W), V: impacca(rete.V) })); } catch {} }
+function ricorda() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHIAVE)); if (!d?.esempi?.length) return;
+    const W = spacca(d.W), V = spacca(d.V);
+    if (W.length === rete.W.length && V.length === rete.V.length && W.every(Number.isFinite) && V.every(Number.isFinite)) { rete = { W, V }; esempi = d.esempi.filter(e => CLASSI.includes(e.c)); }
+  } catch {}
+}
+
+/* ------------------------------ 4. LEZIONE ----------------------------- */
+function aggiungiEsempio(c, tratti) {
+  const p = tratti.flat(), x0 = Math.min(...p.map(q => q[0])), y0 = Math.min(...p.map(q => q[1]));
+  const l = Math.max(...p.map(q => q[0] - x0), ...p.map(q => q[1] - y0), 1e-6);
+  esempi.push({ c, s: tratti.map(t => passoCostante(t.map(([x, y]) => [(x - x0) / l, (y - y0) / l]), .04).map(([x, y]) => [+x.toFixed(3), +y.toFixed(3)])) });
+  const suoi = esempi.filter(e => e.c === c); if (suoi.length > MAX_ESEMPI) esempi.splice(esempi.indexOf(suoi[0]), 1);
+}
+let lezione = 0;
+async function impara() {                    // a piccoli pezzi, così la fotocamera non si blocca
+  const io = ++lezione; if (!esempi.length) { rete = reteBase(); salva(); return true; }
+  const nuova = { W: rete.W.slice(), V: rete.V.slice() }, m = new Maestro(nuova), passi = 150, lotto = 32;
+  const recenti = esempi.slice(-6); let t0 = performance.now();
+  for (let i = 0; i < passi; i++) {
+    for (let j = 0; j < lotto; j++) {
+      if (j % 2) {                           // metà lezione: la tua scrittura, con più peso agli ultimi esempi
+        const da = j % 4 === 1 ? recenti : esempi, e = da[Math.random() * da.length | 0];
+        m.esempio(inNumeri(deforma(e.s, .7)), CLASSI.indexOf(e.c));
+      } else {                               // l'altra metà: ripasso, per non dimenticare le altre lettere
+        const c = Math.random() * K | 0, f = SCHELETRI[CLASSI[c]]; m.esempio(inNumeri(deforma(f[Math.random() * f.length | 0])), c);
+      }
+    }
+    m.ritocca(.0022 * (1 - .8 * i / passi), lotto);
+    if (performance.now() - t0 > 10) { await new Promise(r => setTimeout(r, 6)); t0 = performance.now(); if (io !== lezione) return false; }
+  }
+  if (!nuova.W.every(Number.isFinite) || !nuova.V.every(Number.isFinite)) return false;
+  rete = nuova; salva(); return true;
+}
+
+function leggi(tratti) {                     // → le lettere più probabili, in ordine
+  const [da, a] = numeri ? [26, K] : [0, 26], q = avanti(rete, inNumeri(tratti), da, a);
+  return CLASSI.slice(da, a).map((c, i) => ({ c, p: q[da + i] })).sort((x, y) => y.p - x.p);
+}
+
+/* ------------------------------- 1. PENNA ------------------------------
+   Distanza tra la punta del pollice (4) e quella dell'indice (8), misurata
+   in "palmi" (polso-nocca del medio), così non cambia se la mano è vicina
+   o lontana. Due soglie diverse per scendere e per salire: sul confine la
+   penna non balbetta.                                                     */
+const PENNA = { scende: 0.30, sale: 0.42, stacco: 120, coda: 45, pausa: 1000, persa: 250 };
+const penna = { vista: false, premuta: false, x: 0, y: 0, apertura: 1, ultima: -1e9, suDa: null, palmo: 80, mirino: null };
+let tratti = [], tratto = null, finita = 0;          // finita = quando si è alzata la penna
+
+function distanzaDita(m) {
+  const d = (a, b) => Math.hypot(m[a].x - m[b].x, m[a].y - m[b].y, (m[a].z || 0) - (m[b].z || 0));
+  return d(4, 8) / (d(0, 9) || 1);
+}
+function muoviPenna(x, y, dist, ora) {
+  if (![x, y, dist].every(Number.isFinite)) return;
+  // segue veloce i movimenti grandi e calma il tremolio di quelli piccoli
+  if (!penna.vista || ora - penna.ultima > PENNA.persa) { penna.x = x; penna.y = y; }
+  else { const k = clamp(.38 + 1.6 * Math.hypot(x - penna.x, y - penna.y) / (penna.palmo || 80), .38, 1); penna.x += (x - penna.x) * k; penna.y += (y - penna.y) * k; }
+  penna.vista = true; penna.ultima = ora; penna.apertura = dist;
+  if (!penna.premuta && dist < PENNA.scende) { penna.premuta = true; penna.suDa = null; }
+  else if (penna.premuta && dist > PENNA.sale) penna.suDa ??= ora;
+  else if (penna.premuta) penna.suDa = null;
+  if (penna.premuta) {
+    tratto ??= []; tratto.push({ x: penna.x, y: penna.y, t: ora });
+    if (penna.suDa !== null && ora - penna.suDa >= PENNA.stacco) alzaPenna(penna.suDa - PENNA.coda, ora);
+  }
+}
+function alzaPenna(finoA, ora) {             // la coda fatta mentre le dita si aprono si butta
+  if (tratto) {
+    const t = tratto.filter(q => q.t <= finoA); if (t.length) tratti.push(t.length > 1 ? t : [t[0], t[0]]);
+    tratto = null; finita = ora;
+  }
+  penna.premuta = false; penna.suDa = null;
+}
+
+/* ------------------------------ 2. LETTERA ----------------------------- */
+function controllaLettera(ora) {
+  if (attiva === 'camera' && penna.vista && ora - penna.ultima > PENNA.persa) { alzaPenna(penna.ultima, ora); penna.vista = false; }
+  if (tratti.length && !tratto && ora - finita > (attiva === 'camera' ? PENNA.pausa : PENNA.pausa * .75)) {
+    const t = tratti.map(s => s.map(q => [q.x, q.y])), p = t.flat(); svanisce = { tratti, da: ora }; tratti = [];
+    const lato = Math.max(Math.max(...p.map(q => q[0])) - Math.min(...p.map(q => q[0])), Math.max(...p.map(q => q[1])) - Math.min(...p.map(q => q[1])));
+    if (lato > (attiva === 'camera' ? penna.palmo * .45 : 26)) letteraFinita(t);     // i tocchi per sbaglio non contano
+  }
+}
+let testo = '', ultima = null, numeri = false, scuola = null, svanisce = null;
+function letteraFinita(t) {
+  if (scuola) {
+    aggiungiEsempio(scuola.c, t); scuola.fatti++; mostraStato();
+    if (scuola.fatti >= scuola.quanti) finisciScuola();
+    return;
+  }
+  const r = leggi(t); ultima = { tratti: t, scelte: r.slice(0, 3), messa: r[0].c, salvato: false };
+  testo += r[0].c; mostraTesto(); mostraScelte(); fattaUna = true;
+}
+let fattaUna = false, avviso = '', avvisoFino = 0;
+
+async function correggi(c) {
+  if (!ultima) return;
+  const u = ultima;
+  if (testo.endsWith(u.messa)) testo = testo.slice(0, -1) + c;
+  u.messa = c; if (!u.scelte.some(s => s.c === c)) u.scelte = [{ c, p: null }, ...u.scelte.slice(0, 2)];
+  mostraTesto(); mostraScelte();
+  if (u.salvato) esempi.splice(esempi.lastIndexOf(u.salvato), 1);
+  aggiungiEsempio(c, u.tratti); u.salvato = esempi[esempi.length - 1];
+  dici(`Sto imparando la tua ${c}…`, 20000);
+  if (await impara()) dici(`Imparata: questa è la tua ${c}`, 2600);
+}
+
+/* ------------------------------ schermate ------------------------------ */
+function dici(t, ms) { avviso = t; avvisoFino = performance.now() + ms; mostraStato(); }
+function mostraStato() {
+  let t = '';
+  if (avviso && performance.now() < avvisoFino) t = avviso;
+  else if (scuola) t = `Scrivi ${scuola.c}: ${scuola.fatti} di ${scuola.quanti}`;
+  else if (attiva === 'camera' && !penna.vista) t = 'Non vedo la mano: portala davanti alla fotocamera';
+  else if (attiva === 'camera' && !fattaUna) t = penna.premuta ? 'Scrivi una lettera in stampatello, grande' : 'Unisci pollice e indice per scrivere';
+  else if (attiva === 'tocco' && !fattaUna) t = 'Disegna una lettera in stampatello col dito';
+  if ($('stato').textContent !== t) $('stato').textContent = t;
+}
+function mostraTesto() {
+  const e = $('testo'); e.className = testo ? '' : 'vuoto'; e.innerHTML = ''; const s = document.createElement('span');
+  s.textContent = scuola ? scuola.c : testo || 'Qui appare quello che scrivi'; if (scuola) e.className = '';
+  e.append(s); e.classList.toggle('lungo', s.offsetWidth > e.clientWidth);
+}
+function mostraScelte() {
+  const z = $('scelte'); z.hidden = !ultima || !!scuola; if (z.hidden) return;
+  z.querySelectorAll('button').forEach(b => b.remove());
+  $('domanda').textContent = ultima.salvato ? 'Corretta' : ultima.scelte[0].p < .5 ? 'Non sono sicuro. Qual era?' : 'Ho letto male? Tocca quella giusta';
+  for (const { c, p } of ultima.scelte) {
+    const b = document.createElement('button'); b.textContent = c; b.setAttribute('aria-pressed', c === ultima.messa);
+    const i = document.createElement('i'); i.textContent = p === null ? 'tua' : Math.round(p * 100) + '%'; b.append(i);
+    b.onclick = () => { if (c !== ultima.messa || !ultima.salvato) correggi(c); }; z.append(b);
+  }
+  const a = document.createElement('button'); a.id = 'altra'; a.textContent = 'Altra'; a.onclick = () => apriPannello('correggi'); z.append(a);
+}
+let scopo = null, sicuro = false;
+function apriPannello(perche) {
+  scopo = perche; sicuro = false; $('pannello').hidden = false; tratti = []; tratto = null;
+  $('titoloPannello').textContent = perche === 'correggi' ? 'Che lettera era?' : 'Insegna la tua scrittura';
+  $('testoPannello').textContent = perche === 'correggi' ? 'Toccala: la correggo e la imparo.' : 'Tocca una lettera e scrivila 5 volte come fai di solito. Parti da quelle che sbaglia più spesso: in giallo ci sono quelle già insegnate.';
+  $('chiudi').textContent = 'Torna a scrivere'; $('dimentica').textContent = 'Dimentica tutto'; $('dimentica').hidden = perche === 'correggi' || !esempi.length;
+  $('griglia').replaceChildren(...(numeri ? CIFRE : LETTERE).map(c => {
+    const b = document.createElement('button'), n = esempi.filter(e => e.c === c).length, i = document.createElement('i');
+    b.textContent = c; b.className = n ? 'sa' : ''; i.textContent = n ? n + ' ×' : '\u00a0'; b.append(i);
+    b.onclick = () => { $('pannello').hidden = true; if (scopo === 'correggi') correggi(c); else iniziaScuola(c); }; return b;
+  }));
+}
+function iniziaScuola(c) {
+  scuola = { c, fatti: 0, quanti: 5 }; avviso = ''; $('comandi').hidden = true; $('comandiLezione').hidden = false; mostraTesto(); mostraScelte(); mostraStato();
+}
+async function finisciScuola() {
+  const { c, fatti } = scuola; scuola = null; tratti = []; tratto = null; ultima = null;
+  $('comandi').hidden = false; $('comandiLezione').hidden = true; mostraTesto(); mostraScelte();
+  if (!fatti) return mostraStato();
+  dici(`Sto imparando la tua ${c}…`, 20000);
+  if (await impara()) dici(`Imparata: ora riconosco la tua ${c}`, 3000);
+}
+
+/* ------------------------------- disegno ------------------------------- */
+const S = { w: 1, h: 1, dpr: 1 };
+function misure() {
+  S.w = innerWidth; S.h = innerHeight; S.dpr = Math.min(2.5, devicePixelRatio || 1);
+  lavagna.width = Math.round(S.w * S.dpr); lavagna.height = Math.round(S.h * S.dpr); tratti = []; tratto = null; svanisce = null; mostraTesto();
+}
+function linea(t, largo, colore) {
+  if (!t.length) return;
+  ctx.lineWidth = largo; ctx.strokeStyle = colore; ctx.beginPath(); ctx.moveTo(t[0].x, t[0].y);
+  for (let i = 1; i < t.length - 1; i++) ctx.quadraticCurveTo(t[i].x, t[i].y, (t[i].x + t[i + 1].x) / 2, (t[i].y + t[i + 1].y) / 2);
+  const u = t[t.length - 1]; ctx.lineTo(u.x, u.y + (t.length < 2 ? .1 : 0)); ctx.stroke();
+}
+function scia(lista, colore, alfa = 1, largo = 11) {
+  ctx.globalAlpha = alfa; ctx.lineCap = ctx.lineJoin = 'round';
+  for (const t of lista) linea(t, largo + 7, 'rgba(10,18,80,.55)');
+  for (const t of lista) linea(t, largo, colore);
+  ctx.globalAlpha = 1;
+}
+function cerchio(x, y, r, pieno, bordo, spesso = 3) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); if (pieno) { ctx.fillStyle = pieno; ctx.fill(); } if (bordo) { ctx.lineWidth = spesso; ctx.strokeStyle = bordo; ctx.stroke(); }
+}
+function disegna(ora) {
+  ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0); ctx.clearRect(0, 0, S.w, S.h);
+  if (!attiva) return dimostra(ora);
+  if (svanisce) { const a = 1 - (ora - svanisce.da) / 450; if (a > 0) scia(svanisce.tratti, '#ffd84a', a); else svanisce = null; }
+  scia(tratti, '#fff'); if (tratto) scia([tratto], '#ffd84a');
+  if (attiva !== 'camera' || !penna.vista) return;
+  const m = penna.mirino, { x, y } = penna;
+  if (m && !penna.premuta) {                 // le due punte: si vede quanto manca a "penna giù"
+    ctx.lineCap = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.setLineDash([1, 8]);
+    ctx.beginPath(); ctx.moveTo(m.a.x, m.a.y); ctx.lineTo(m.b.x, m.b.y); ctx.stroke(); ctx.setLineDash([]);
+    for (const q of [m.a, m.b]) cerchio(q.x, q.y, 8, '#fff', 'rgba(10,18,80,.6)');
+  }
+  cerchio(x, y, penna.premuta ? 10 : 6, penna.premuta ? '#ffd84a' : null, penna.premuta ? '#101d6b' : '#ffd84a');
+  if (tratti.length && !tratto) {            // il cerchio che si chiude: tra poco la lettera viene letta
+    const f = clamp((ora - finita) / PENNA.pausa, 0, 1); ctx.lineWidth = 5; ctx.strokeStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(x, y, 22, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); ctx.stroke();
+  }
+}
+const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function dimostra(ora) {                     // sulla prima schermata la penna scrive da sola
+  const alto = $('avvio').getBoundingClientRect().top, parola = [...'ARIA'], passo = Math.min(S.w / 4.9, alto * .42, 190), l = Math.min(passo * 1.15, alto * .5);
+  const pezzi = []; let w = 0; parola.forEach(c => { const f = SCHELETRI[c][c === 'R' ? 0 : 0], m = Math.max(...f.flat().map(q => q[0])); pezzi.push({ f, x: w }); w += m * l + l * .3; }); w -= l * .3;
+  const x0 = (S.w - w) / 2, y0 = (alto - l) / 2 + 6, lista = pezzi.flatMap(q => q.f.map(t => t.map(([x, y]) => ({ x: x0 + q.x + x * l, y: y0 + y * l })))), tot = lista.reduce((s, t) => s + t.length + 10, 0);
+  let n = calmo ? tot : Math.min(tot, (ora / 1000 % 9) * 34); const fatte = []; let punta = null;
+  for (const t of lista) { if (n <= 0) break; const k = t.slice(0, Math.max(1, Math.floor(n))); fatte.push(k); if (n < t.length) punta = k[k.length - 1]; n -= t.length + 10; }
+  scia(fatte, '#fff', 1, Math.max(9, l * .085)); if (punta) cerchio(punta.x, punta.y, Math.max(11, l * .09), '#ffd84a', '#101d6b');
+}
+
+/* ----------------------------- rilevamento ----------------------------- */
+const LIBRERIE = ['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14', 'https://unpkg.com/@mediapipe/tasks-vision@0.10.14'];
+const MODELLO = ['https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+  'https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task'];
+let mano = null, caricamento = null, fotogramma = -1, marca = 0, guasti = 0, specchio = true;
+async function scarica() {                   // stessa copia usata dalla pagina della mela: se c'è già, non si riscarica
+  let cache = null, errore; try { cache = await caches.open('pugno-mela-1'); } catch {}
+  for (const url of MODELLO) try {
+    let r = await cache?.match(url); const nuovo = !r; if (nuovo) r = await fetch(url); if (!r.ok) throw new Error(r.status);
+    const tot = +r.headers.get('content-length') || 7.8e6, lettore = r.body.getReader(), parti = []; let n = 0;
+    for (;;) { const { done, value } = await lettore.read(); if (done) break; parti.push(value); n += value.length; $('carico').firstElementChild.style.width = Math.min(92, n / tot * 92) + '%'; }
+    const dati = new Uint8Array(n); let o = 0; for (const q of parti) { dati.set(q, o); o += q.length; }
+    if (nuovo) cache?.put(url, new Response(dati)).catch(() => {}); return dati;
+  } catch (e) { errore = e; }
+  throw errore;
+}
+async function creaMano(chi) {
+  const { lib, file, dati } = creaMano.dati;
+  const m = await lib.HandLandmarker.createFromOptions(file, { baseOptions: { modelAssetBuffer: dati.slice(), delegate: chi }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: .55, minHandPresenceConfidence: .55 });
+  m.chi = chi; return m;
+}
+async function caricaMano() {
+  const [dati, [lib, base]] = await Promise.all([scarica(), (async () => {
+    let errore; for (const b of LIBRERIE) try { return [await import(b + '/vision_bundle.mjs'), b]; } catch (e) { errore = e; } throw errore;
+  })()]);
+  creaMano.dati = { lib, dati, file: await lib.FilesetResolver.forVisionTasks(base + '/wasm') };
+  try { mano = await creaMano('GPU'); } catch (e) { console.warn('GPU non disponibile, uso il processore', e); mano = await creaMano('CPU'); }
+}
+function rileva(ora) {
+  if (!mano || video.readyState < 2 || video.currentTime === fotogramma) return;
+  fotogramma = video.currentTime; const W = video.videoWidth, H = video.videoHeight; if (!W || !H) return;
+  marca = Math.max(marca + 1, Math.round(ora));
+  try {
+    const r = mano.detectForVideo(video, marca), q = r.landmarks?.[0]; guasti = 0; if (!q) return;
+    const s = Math.max(S.w / W, S.h / H), su = i => { const x = (q[i].x * W - W / 2) * s + S.w / 2; return { x: specchio ? S.w - x : x, y: (q[i].y * H - H / 2) * s + S.h / 2 }; };
+    const a = su(4), b = su(8), po = su(0), no = su(9), palmo = Math.hypot(po.x - no.x, po.y - no.y);
+    if (palmo > 8) penna.palmo += (palmo - penna.palmo) * .2;
+    penna.mirino = { a, b };
+    // la punta della penna è dove le due dita si toccano, un po' più vicina all'indice
+    if (!$('pannello').hidden) return;
+    muoviPenna(a.x * .4 + b.x * .6, a.y * .4 + b.y * .6, distanzaDita(r.worldLandmarks?.[0] || q.map(v => ({ x: v.x * W, y: v.y * H, z: v.z * W }))), ora);
+  } catch (e) {
+    if (++guasti === 5 && mano.chi === 'GPU') { const v = mano; mano = null; creaMano('CPU').then(m => { mano = m; v.close?.(); }); }
+    else if (guasti > 60) spegni('Il riconoscimento della mano si è bloccato. Ricarica la pagina.');
+  }
+}
+
+/* -------------------------------- ciclo -------------------------------- */
+let attiva = null;                           // null = prima schermata, 'camera' oppure 'tocco'
+function ciclo(ora) {
+  requestAnimationFrame(ciclo);
+  if (attiva === 'camera') rileva(ora);
+  if (attiva) { if ($('pannello').hidden) controllaLettera(ora); mostraStato(); }
+  disegna(ora);
+}
+
+/* ------------------------------ fotocamera ----------------------------- */
+let flusso = null;
+const MOTIVI = {
+  NotAllowedError: 'Permesso negato. Tocca l\'icona accanto all\'indirizzo, consenti la fotocamera e riprova.',
+  NotFoundError: 'Non trovo nessuna fotocamera su questo dispositivo.',
+  NotReadableError: 'La fotocamera è occupata da un\'altra app. Chiudila e riprova.'
+};
+const ANTEPRIMA = 'Qui la fotocamera è bloccata. Apri la pagina in Chrome da un link https (GitHub Pages), oppure provala col dito.';
+function entra(come) {
+  attiva = come; document.body.classList.toggle('camera', come === 'camera');
+  $('avvio').hidden = true; $('foglio').hidden = $('piede').hidden = false; $('carico').hidden = true;
+  Object.assign(penna, { vista: false, premuta: false, suDa: null, ultima: -1e9 }); tratti = []; tratto = null; mostraTesto(); mostraStato();
+}
+async function accendi() {
+  $('errore').textContent = '';
+  if (!navigator.mediaDevices?.getUserMedia) { $('errore').textContent = ANTEPRIMA; return; }
+  $('accendi').disabled = true;
+  try {
+    flusso = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+    video.srcObject = flusso; await video.play();
+    const f = flusso.getVideoTracks()[0]; specchio = f.getSettings?.().facingMode !== 'environment'; video.classList.toggle('specchio', specchio);
+    f.addEventListener('ended', () => spegni('La fotocamera si è spenta. Riaccendila quando vuoi.'));
+  } catch (e) { return spegni(e.name === 'NotAllowedError' && self !== top ? ANTEPRIMA : MOTIVI[e.name] || 'La fotocamera non parte (' + e.name + '). Ricarica la pagina e riprova.'); }
+  try { if (!mano) { $('accendi').textContent = 'Scarico il riconoscimento…'; $('carico').hidden = false; await (caricamento ||= caricaMano()); } }
+  catch (e) { console.error(e); caricamento = null; return spegni('Non riesco a scaricare il riconoscimento. Controlla la connessione e riprova.'); }
+  $('accendi').disabled = false; $('accendi').textContent = 'Accendi la fotocamera'; entra('camera');
+}
+function spegni(messaggio) {
+  attiva = null; flusso?.getTracks().forEach(t => t.stop()); flusso = null; scuola = null; document.body.classList.remove('camera');
+  $('avvio').hidden = false; $('foglio').hidden = $('piede').hidden = $('pannello').hidden = $('carico').hidden = true; $('comandi').hidden = false; $('comandiLezione').hidden = true;
+  $('accendi').disabled = false; $('accendi').textContent = 'Accendi la fotocamera'; $('errore').textContent = messaggio;
+}
+
+/* ---------------- col dito sullo schermo (vale anche con la camera) ---- */
+let dito = null;
+lavagna.addEventListener('pointerdown', e => { if (!attiva || dito !== null) return; dito = e.pointerId; try { lavagna.setPointerCapture(dito); } catch {} tratto = [{ x: e.clientX, y: e.clientY, t: performance.now() }]; });
+lavagna.addEventListener('pointermove', e => { if (e.pointerId !== dito || !tratto) return; for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) tratto.push({ x: q.clientX, y: q.clientY, t: performance.now() }); });
+for (const n of ['pointerup', 'pointercancel']) lavagna.addEventListener(n, e => { if (e.pointerId !== dito) return; dito = null; const t = performance.now(); alzaPenna(t, t); });
+
+/* ------------------------------- comandi ------------------------------- */
+$('accendi').onclick = accendi; $('tocco').onclick = () => entra('tocco');
+$('modo').onclick = () => { numeri = !numeri; $('modo').textContent = numeri ? '123' : 'ABC'; ultima = null; mostraScelte(); dici(numeri ? 'Ora leggo i numeri' : 'Ora leggo le lettere', 1800); };
+$('spazio').onclick = () => { if (testo && !testo.endsWith(' ')) testo += ' '; ultima = null; mostraTesto(); mostraScelte(); };
+$('cancella').onclick = () => { testo = testo.slice(0, -1); ultima = null; mostraTesto(); mostraScelte(); };
+$('insegna').onclick = () => apriPannello('insegna'); $('chiudi').onclick = () => { $('pannello').hidden = true; };
+$('rifai').onclick = () => { if (!scuola?.fatti) return; esempi.splice(esempi.findLastIndex ? esempi.findLastIndex(e => e.c === scuola.c) : esempi.length - 1, 1); scuola.fatti--; mostraStato(); };
+$('fine').onclick = finisciScuola;
+$('dimentica').onclick = () => {
+  if (!sicuro) { sicuro = true; $('dimentica').textContent = 'Sicuro? Tocca ancora'; return; }
+  esempi = []; lezione++; rete = reteBase(); try { localStorage.removeItem(CHIAVE); } catch {} apriPannello('insegna');
+};
+addEventListener('resize', misure);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && attiva === 'camera') video.play().catch(() => {}); });
+
+ricorda(); misure(); requestAnimationFrame(ciclo);
+</script>
+</body>
+</html>
